@@ -74,12 +74,9 @@ if submitted:
             window_seconds=int(window_seconds),
         )
         update_rule_config(sb_client, new_config, st.user.email)
-        st.success("Configuration saved.")
-        st.rerun()
-    except ValueError as exc:
-        st.error(str(exc))
-        update_rule_config(sb_client, new_config, st.user.email)
+
         from logsentinel.audit import log_action
+
         log_action(
             sb_client,
             st.user.email,
@@ -91,6 +88,8 @@ if submitted:
         )
         st.success("Configuration saved.")
         st.rerun()
+    except ValueError as exc:
+        st.error(str(exc))
 
 st.divider()
 st.subheader("Current configuration")
