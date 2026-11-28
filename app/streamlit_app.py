@@ -37,6 +37,7 @@ with st.sidebar:
     st.button("Log out", on_click=st.logout)
 
     st.divider()
+    sb_client = None
     try:
         from logsentinel.db import check_connection, get_client
 
@@ -56,6 +57,16 @@ uploaded = st.file_uploader("Nginx/Apache combined-format log file", type=["log"
 
 if uploaded is None:
     st.info("Upload a log file to get started. A sample is in sample_data/.")
+    st.stop()
+
+# Clear any stale batch_id from a previous upload whenever the uploaded
+# file changes, so alerts can never attach to the wrong batch.
+if st.session_state.get("last_uploaded_name") != uploaded.name:
+    st.session_state.pop("batch_id", None)
+    st.session_state["last_uploaded_name"] = uploaded.name
+
+if sb_client is None:
+    st.error("Database connection unavailable. Cannot process uploads right now.")
     st.stop()
 
 text = uploaded.getvalue().decode("utf-8", errors="replace")
@@ -81,7 +92,11 @@ if entries and can(role, "upload_logs"):
 
     if rule_alerts:
         st.warning(f"⚠️ {len(rule_alerts)} potential threat(s) detected in this batch.")
-        if st.button("Save alerts to the database"):
+        alerts_saved_key = f"alerts_saved_for_{st.session_state.get('batch_id')}"
+
+        if st.session_state.get(alerts_saved_key):
+            st.info("Alerts already saved for this batch.")
+        elif st.button("Save alerts to the database"):
             if "batch_id" not in st.session_state:
                 st.error("Save the batch first, then save alerts.")
             else:
@@ -93,6 +108,7 @@ if entries and can(role, "upload_logs"):
                 )
                 st.success(f"Saved {count} alert(s).")
                 log_action(sb_client, st.user.email, "save_alerts", f"{count} alerts")
+                st.session_state[alerts_saved_key] = True
 
 col1, col2 = st.columns(2)
 col1.metric("Parsed lines", len(entries))
