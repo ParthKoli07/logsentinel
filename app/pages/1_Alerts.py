@@ -96,10 +96,3 @@ st.subheader("Summary")
 df = pd.DataFrame(alerts)
 status_counts = df["status"].value_counts()
 st.bar_chart(status_counts)
-
-
-st.divider()
-st.subheader("Summary")
-df = pd.DataFrame(alerts)
-status_counts = df["status"].value_counts()
-st.bar_chart(status_counts)
