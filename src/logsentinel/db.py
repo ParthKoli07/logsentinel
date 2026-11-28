@@ -27,3 +27,12 @@ def check_connection(client: Any) -> tuple[bool, str]:
         if "does not exist" in text or "PGRST" in text:
             return True, "Connected (no tables yet)."
         return False, text
+
+def get_service_client(url: str, service_key: str) -> Any:
+    """Create a Supabase client using the secret (service-role) key, which
+    bypasses RLS. Use ONLY for tables that must never be reachable with the
+    public anon key, such as `users` (password hashes). This client must
+    never be constructed with a key that could reach a browser or log."""
+    from supabase import create_client
+
+    return create_client(url, service_key)

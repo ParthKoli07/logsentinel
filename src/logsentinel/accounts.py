@@ -1,5 +1,10 @@
 """Email/password account creation and authentication.
 
+IMPORTANT: the `client` passed to these functions MUST be a service-role
+client (see db.get_service_client), never the anon client. The `users`
+table has no anon RLS policies at all — only a service-role client can
+read or write it. Passing the anon client here will fail every call.
+
 Passwords are hashed with Argon2 (never stored in plaintext), following
 OWASP's current recommendation over bcrypt/scrypt for new systems.
 """
