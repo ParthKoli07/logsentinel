@@ -38,10 +38,14 @@ with st.sidebar:
 
     st.divider()
     sb_client = None
+    sb_service_client = None
     try:
-        from logsentinel.db import check_connection, get_client
+        from logsentinel.db import check_connection, get_client, get_service_client
 
         sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["anon_key"])
+        sb_service_client = get_service_client(
+            st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
+        )
         ok, msg = check_connection(sb_client)
         st.write("Database:", "🟢 " + msg if ok else "🔴 " + msg)
     except Exception as exc:
@@ -82,7 +86,7 @@ if entries and can(role, "upload_logs"):
 
         from logsentinel.audit import log_action
 
-        log_action(sb_client, st.user.email, "upload_batch", uploaded.name)
+        log_action(sb_service_client, st.user.email, "upload_batch", uploaded.name)
 
     from logsentinel.detection.rules import run_all_rules_with_config
     from logsentinel.rule_config import get_rule_config
@@ -104,10 +108,10 @@ if entries and can(role, "upload_logs"):
                 from logsentinel.audit import log_action
 
                 count = save_alerts(
-                    sb_client, st.session_state["batch_id"], rule_alerts, st.user.email
+                    sb_service_client, st.session_state["batch_id"], rule_alerts, st.user.email
                 )
                 st.success(f"Saved {count} alert(s).")
-                log_action(sb_client, st.user.email, "save_alerts", f"{count} alerts")
+                log_action(sb_service_client, st.user.email, "save_alerts", f"{count} alerts")
                 st.session_state[alerts_saved_key] = True
 
 col1, col2 = st.columns(2)

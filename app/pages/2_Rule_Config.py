@@ -39,9 +39,12 @@ if not can(role, "manage_rules"):
     st.warning("Only admins can configure detection rules.")
     st.stop()
 
-from logsentinel.db import get_client  # noqa: E402
+from logsentinel.db import get_client, get_service_client  # noqa: E402
 
 sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["anon_key"])
+sb_service_client = get_service_client(
+    st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
+)
 current = get_rule_config(sb_client)
 
 st.caption(
@@ -73,12 +76,12 @@ if submitted:
             scan_threshold=int(scan_threshold),
             window_seconds=int(window_seconds),
         )
-        update_rule_config(sb_client, new_config, st.user.email)
+        update_rule_config(sb_service_client, new_config, st.user.email)
 
         from logsentinel.audit import log_action
 
         log_action(
-            sb_client,
+            sb_service_client,
             st.user.email,
             "update_rule_config",
             (
