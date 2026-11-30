@@ -43,3 +43,23 @@ def test_save_batch_with_no_entries_skips_entry_insert():
     # Only one table() call: log_batches. No log_entries insert happens.
     tables_called = [c.args[0] for c in client.table.call_args_list]
     assert tables_called == ["log_batches"]
+
+def test_hash_content_is_deterministic():
+    from logsentinel.storage import hash_content
+
+    data = b"same bytes"
+    assert hash_content(data) == hash_content(data)
+
+
+def test_hash_content_differs_for_different_bytes():
+    from logsentinel.storage import hash_content
+
+    assert hash_content(b"file A content") != hash_content(b"file B content")
+
+
+def test_hash_content_same_for_identical_bytes_different_calls():
+    from logsentinel.storage import hash_content
+
+    a = hash_content(b"identical content, same filename or not")
+    b = hash_content(b"identical content, same filename or not")
+    assert a == b

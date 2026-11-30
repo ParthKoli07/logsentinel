@@ -1,7 +1,9 @@
 """Persisting parsed log entries to Supabase."""
 
+
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from logsentinel.parser import LogEntry
@@ -46,3 +48,12 @@ def save_batch(
         client.table("log_entries").insert(rows).execute()
 
     return batch_id
+
+
+
+
+def hash_content(data: bytes) -> str:
+    """Stable content hash used to detect whether an uploaded file is
+    genuinely new, rather than relying on filename (which two different
+    files can share)."""
+    return hashlib.sha256(data).hexdigest()

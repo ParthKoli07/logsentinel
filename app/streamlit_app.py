@@ -10,6 +10,7 @@ import streamlit as st  # noqa: E402
 
 from logsentinel.auth import can, get_role  # noqa: E402
 from logsentinel.parser import parse_lines  # noqa: E402
+from logsentinel.storage import hash_content
 
 st.set_page_config(page_title="LogSentinel", page_icon="🛡️", layout="wide")
 st.title("🛡️ LogSentinel")
@@ -65,9 +66,12 @@ if uploaded is None:
 
 # Clear any stale batch_id from a previous upload whenever the uploaded
 # file changes, so alerts can never attach to the wrong batch.
-if st.session_state.get("last_uploaded_name") != uploaded.name:
+
+
+content_hash = hash_content(uploaded.getvalue())
+if st.session_state.get("last_upload_hash") != content_hash:
     st.session_state.pop("batch_id", None)
-    st.session_state["last_uploaded_name"] = uploaded.name
+    st.session_state["last_upload_hash"] = content_hash
 
 if sb_client is None:
     st.error("Database connection unavailable. Cannot process uploads right now.")
