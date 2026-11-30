@@ -12,6 +12,9 @@ def _alert(ip="198.51.100.7", rule="brute_force"):
 
 def test_save_alerts_inserts_one_row_per_alert():
     client = MagicMock()
+    chain = client.table.return_value.select.return_value.eq.return_value.limit.return_value
+    chain.execute.return_value.data = []
+
     count = save_alerts(client, "batch-1", [_alert(), _alert(ip="2.2.2.2")], "a@example.com")
     assert count == 2
     client.table.assert_called_with("alerts")
@@ -53,3 +56,23 @@ def test_update_alert_status_calls_update_with_eq():
     update_alert_status(client, "alert-1", "investigating")
     client.table.return_value.update.assert_called_with({"status": "investigating"})
     client.table.return_value.update.return_value.eq.assert_called_with("id", "alert-1")
+
+def test_save_alerts_skips_insert_if_batch_already_has_alerts():
+    client = MagicMock()
+    chain = client.table.return_value.select.return_value.eq.return_value.limit.return_value
+    chain.execute.return_value.data = [{"id": "existing-alert-id"}]
+
+    count = save_alerts(client, "batch-1", [_alert()], "a@example.com")
+
+    assert count == 0
+    client.table.return_value.insert.assert_not_called()
+
+
+def test_save_alerts_inserts_when_no_existing_alerts_for_batch():
+    client = MagicMock()
+    chain = client.table.return_value.select.return_value.eq.return_value.limit.return_value
+    chain.execute.return_value.data = []
+
+    count = save_alerts(client, "batch-1", [_alert(), _alert(ip="2.2.2.2")], "a@example.com")
+
+    assert count == 2

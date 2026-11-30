@@ -16,8 +16,15 @@ def save_alerts(
     created_by: str,
 ) -> int:
     """Insert a list of rule-based alerts tied to a log batch. Returns the
-    number of alerts inserted."""
+    number of alerts inserted. If alerts already exist for this batch_id,
+    does nothing and returns 0, rather than inserting duplicates — this
+    protects against double-saves from a different session or a page
+    reload, not just repeat clicks within one session."""
     if not alerts:
+        return 0
+
+    existing = client.table("alerts").select("id").eq("batch_id", batch_id).limit(1).execute()
+    if existing.data:
         return 0
 
     rows = [
