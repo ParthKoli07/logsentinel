@@ -53,3 +53,14 @@ def test_update_rule_config_calls_update_with_correct_values():
         }
     )
     client.table.return_value.update.return_value.eq.assert_called_with("id", 1)
+
+def test_get_rule_config_propagates_unexpected_errors():
+    """get_rule_config should NOT silently swallow errors other than a
+    missing row — the UI layer is responsible for catching and handling
+    them, not this function."""
+    client = MagicMock()
+    client.table.return_value.select.return_value.eq.return_value.execute.side_effect = (
+        Exception("connection reset")
+    )
+    with pytest.raises(Exception, match="connection reset"):
+        get_rule_config(client)

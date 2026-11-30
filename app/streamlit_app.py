@@ -95,7 +95,14 @@ if entries and can(role, "upload_logs"):
     from logsentinel.detection.rules import run_all_rules_with_config
     from logsentinel.rule_config import get_rule_config
 
-    cfg = get_rule_config(sb_client)
+    try:
+        cfg = get_rule_config(sb_client)
+    except Exception as exc:
+        st.error(f"Could not load rule configuration, using defaults. ({exc})")
+        from logsentinel.rule_config import RuleConfig
+
+        cfg = RuleConfig(brute_force_threshold=5, scan_threshold=3, window_seconds=600)
+
     rule_alerts = run_all_rules_with_config(entries, cfg)
 
     if rule_alerts:
