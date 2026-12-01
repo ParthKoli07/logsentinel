@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Iterable
 
 ROLES = ("viewer", "analyst", "admin")
@@ -32,3 +33,33 @@ def get_role(
 def can(role: str, action: str) -> bool:
     """Return True if the role is allowed to perform the action."""
     return action in _PERMISSIONS.get(role, set())
+
+
+@dataclass(frozen=True)
+class CurrentUser:
+    email: str
+    role: str
+    login_method: str  # "google" or "password"
+
+
+def resolve_current_user(
+    google_logged_in: bool,
+    google_email: str | None,
+    session_email: str | None,
+    session_role: str | None,
+    admins: list[str],
+    analysts: list[str],
+) -> CurrentUser | None:
+    """Figure out who's logged in and via which method, applying the same
+    role resolution regardless of path. Google users get their role from
+    the admins/analysts lists (as before); email/password users get the
+    role stored on their account at signup/creation time."""
+    if google_logged_in and google_email:
+        return CurrentUser(
+            email=google_email,
+            role=get_role(google_email, admins, analysts),
+            login_method="google",
+        )
+    if session_email and session_role:
+        return CurrentUser(email=session_email, role=session_role, login_method="password")
+    return None

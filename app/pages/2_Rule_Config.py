@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import streamlit as st  # noqa: E402
 
-from logsentinel.auth import can, get_role  # noqa: E402
+from logsentinel.auth import can, resolve_current_user  # noqa: E402
 from logsentinel.rule_config import RuleConfig, get_rule_config, update_rule_config  # noqa: E402
 
 st.set_page_config(page_title="Rule Config — LogSentinel", page_icon="⚙️", layout="wide")
@@ -22,18 +22,34 @@ def _role_lists() -> tuple[list[str], list[str]]:
         return [], []
 
 
-if not getattr(st.user, "is_logged_in", False):
+admins, analysts = _role_lists()
+current_user = resolve_current_user(
+    google_logged_in=getattr(st.user, "is_logged_in", False),
+    google_email=getattr(st.user, "email", None),
+    session_email=st.session_state.get("auth_email"),
+    session_role=st.session_state.get("auth_role"),
+    admins=admins,
+    analysts=analysts,
+)
+
+if current_user is None:
     st.info("Please sign in to continue.")
     st.button("Log in with Google", on_click=st.login, args=["google"])
+    st.caption("Or sign in / sign up from the main page.")
     st.stop()
 
-admins, analysts = _role_lists()
-role = get_role(st.user.email, admins, analysts)
+role = current_user.role
 
 with st.sidebar:
-    st.write(f"Signed in as **{st.user.email}**")
+    st.write(f"Signed in as **{current_user.email}**")
     st.write(f"Role: `{role}`")
-    st.button("Log out", on_click=st.logout)
+    if current_user.login_method == "google":
+        st.button("Log out", on_click=st.logout)
+    else:
+        if st.button("Log out"):
+            st.session_state.pop("auth_email", None)
+            st.session_state.pop("auth_role", None)
+            st.rerun()
 
 if not can(role, "manage_rules"):
     st.warning("Only admins can configure detection rules.")
@@ -45,7 +61,12 @@ sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["an
 sb_service_client = get_service_client(
     st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
 )
-current = get_rule_config(sb_client)
+
+try:
+    current = get_rule_config(sb_client)
+except Exception as exc:
+    st.error(f"Could not load current configuration: {exc}")
+    st.stop()
 
 st.caption(
     "Changes apply to the next log batch uploaded. Existing alerts are not retroactively re-scored."
