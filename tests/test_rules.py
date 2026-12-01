@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from logsentinel.detection.rules import (
     detect_brute_force,
     detect_scanning,
@@ -141,3 +143,31 @@ def test_run_all_rules_with_config_uses_custom_thresholds():
     assert "brute_force" not in rules_seen
     assert "scan" not in rules_seen
     assert "sqli" in rules_seen  # sqli is signature-based, unaffected by thresholds
+
+def test_cluster_timestamps_splits_on_large_gaps():
+    from datetime import datetime, timezone
+
+    from logsentinel.detection.rules import _cluster_timestamps
+
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    timestamps = [
+        base,
+        base + timedelta(seconds=5),
+        base + timedelta(seconds=400),  # far gap: separate cluster
+        base + timedelta(seconds=405),
+    ]
+    clusters = _cluster_timestamps(timestamps)
+    assert len(clusters) == 2
+    assert clusters[0] == (base, base + timedelta(seconds=5))
+    assert clusters[1] == (base + timedelta(seconds=400), base + timedelta(seconds=405))
+
+
+def test_cluster_timestamps_keeps_close_ones_together():
+    from datetime import datetime, timezone
+
+    from logsentinel.detection.rules import _cluster_timestamps
+
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    timestamps = [base, base + timedelta(seconds=5), base + timedelta(seconds=10)]
+    clusters = _cluster_timestamps(timestamps)
+    assert len(clusters) == 1

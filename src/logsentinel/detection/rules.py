@@ -1,3 +1,9 @@
+# Timestamps closer together than this are treated as one contiguous
+# burst of evidence. A gap larger than this between two groups of
+# triggering requests means they're separate incidents, even if both
+# fall inside the same wider detection bucket.
+
+
 """Rule-based detectors for brute force, scanning, and injection attempts."""
 
 from __future__ import annotations
@@ -8,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from logsentinel.parser import LogEntry
+
+_MAX_EVIDENCE_GAP_SECONDS = 30
 
 _SENSITIVE_PATHS = {
     "/admin", "/.env", "/wp-login.php", "/.git/config", "/phpmyadmin", "/config.php"
@@ -23,16 +31,17 @@ class Alert:
     detail: str
     window_start: datetime | None = None
     window_end: datetime | None = None
+    evidence_timestamps: tuple[datetime, ...] = ()
 
 
 def detect_brute_force(
     entries: list[LogEntry], threshold: int = 5, window_seconds: int = 600
 ) -> list[Alert]:
-    """Flag (ip, window) pairs with >= threshold failed logins. The alert's
-    window_start/window_end reflect the actual timestamps of the triggering
-    requests, not the full detection bucket, so a same-type incident that
-    merely falls inside the same wide bucket (without contributing any
-    evidence) is not wrongly credited."""
+    """Flag (ip, window) pairs with >= threshold failed logins. The alert
+    carries every triggering timestamp, so incident matching can check
+    against the nearest contiguous cluster of real evidence rather than
+    the full min-to-max span, which could otherwise wrongly cover a gap
+    with no actual evidence in it."""
     buckets: dict[tuple[str, datetime], list[datetime]] = defaultdict(list)
     for e in entries:
         if e.status == 401 and e.path and "login" in e.path.lower():
@@ -50,6 +59,7 @@ def detect_brute_force(
                     detail=f"{len(timestamps)} failed login attempts",
                     window_start=min(timestamps),
                     window_end=max(timestamps) + timedelta(seconds=1),
+                    evidence_timestamps=tuple(sorted(timestamps)),
                 )
             )
     return alerts
@@ -58,8 +68,6 @@ def detect_brute_force(
 def detect_scanning(
     entries: list[LogEntry], threshold: int = 3, window_seconds: int = 600
 ) -> list[Alert]:
-    """Flag (ip, window) pairs that hit several distinct sensitive paths.
-    Same evidence-window tightening as detect_brute_force above."""
     paths_by_key: dict[tuple[str, datetime], set[str]] = defaultdict(set)
     timestamps_by_key: dict[tuple[str, datetime], list[datetime]] = defaultdict(list)
 
@@ -82,6 +90,7 @@ def detect_scanning(
                     detail=f"probed {len(paths)} sensitive paths: {', '.join(sorted(paths))}",
                     window_start=min(timestamps),
                     window_end=max(timestamps) + timedelta(seconds=1),
+                    evidence_timestamps=tuple(sorted(timestamps)),
                 )
             )
     return alerts
@@ -101,7 +110,8 @@ def detect_sqli(entries: list[LogEntry]) -> list[Alert]:
                     severity="high",
                     detail=f"suspicious query string in path: {e.path}",
                     window_start=e.timestamp,
-                    window_end=e.timestamp + timedelta(seconds=5),
+                    window_end=e.timestamp + timedelta(seconds=1),
+                    evidence_timestamps=(e.timestamp,),
                 )
             )
     return alerts
@@ -132,3 +142,22 @@ def run_all_rules_with_config(entries: list[LogEntry], config) -> list[Alert]:
     )
     alerts += detect_sqli(entries)
     return alerts
+
+def _cluster_timestamps(timestamps: list[datetime]) -> list[tuple[datetime, datetime]]:
+    """Group timestamps into contiguous clusters, splitting wherever the
+    gap between consecutive timestamps exceeds _MAX_EVIDENCE_GAP_SECONDS.
+    Returns a list of (cluster_start, cluster_end) spans."""
+    if not timestamps:
+        return []
+
+    ordered = sorted(timestamps)
+    clusters: list[list[datetime]] = [[ordered[0]]]
+
+    for ts in ordered[1:]:
+        gap = (ts - clusters[-1][-1]).total_seconds()
+        if gap > _MAX_EVIDENCE_GAP_SECONDS:
+            clusters.append([ts])
+        else:
+            clusters[-1].append(ts)
+
+    return [(c[0], c[-1]) for c in clusters]

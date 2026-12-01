@@ -197,6 +197,7 @@ def test_rule_alert_does_not_credit_a_different_incident_type_on_same_ip():
         detail="scan",
         window_start=t0,
         window_end=t0 + timedelta(seconds=600),
+        evidence_timestamps=(t0, t0 + timedelta(seconds=1)),
     )
     scan_incident = Incident(ip=ip, label="scan", start=t0, end=t0 + timedelta(seconds=5))
     sqli_incident = Incident(
@@ -240,7 +241,9 @@ def test_one_of_two_same_ip_incidents_can_remain_missed():
             detail="scan",
             window_start=t0,
             window_end=t0 + timedelta(seconds=600),
+            evidence_timestamps=(t0, t0 + timedelta(seconds=1)),
         )
+
     ]
 
     caught = any(_rule_alert_matches_incident(a, caught_incident) for a in fabricated_alerts)
@@ -272,6 +275,7 @@ def test_two_same_type_incidents_in_one_bucket_only_credit_the_one_with_real_evi
         detail="scan",
         window_start=t0,
         window_end=t0 + timedelta(seconds=3),
+        evidence_timestamps=(t0, t0 + timedelta(seconds=2)),
     )
 
     real_incident = Incident(ip=ip, label="scan", start=t0, end=t0 + timedelta(seconds=5))
@@ -286,3 +290,51 @@ def test_two_same_type_incidents_in_one_bucket_only_credit_the_one_with_real_evi
 
     assert _rule_alert_matches_incident(alert, real_incident) is True
     assert _rule_alert_matches_incident(alert, other_incident_same_bucket) is False
+
+def test_incident_in_the_gap_between_two_bursts_is_not_credited():
+    """Direct regression for the remaining gap Codex flagged: two separate
+    bursts of evidence inside one wide detection bucket must NOT credit
+    an incident sitting in the gap between them, where no real evidence
+    exists."""
+    from datetime import timedelta
+
+    from logsentinel.detection.rules import Alert
+    from logsentinel.evaluation import _rule_alert_matches_incident
+    from logsentinel.generator import Incident
+
+    ip = "192.0.2.60"
+    t0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+
+    evidence = (
+        t0,
+        t0 + timedelta(seconds=5),
+        t0 + timedelta(seconds=400),
+        t0 + timedelta(seconds=405),
+    )
+    alert = Alert(
+        ip=ip,
+        rule="scan",
+        severity="medium",
+        detail="scan",
+        window_start=t0,
+        window_end=t0 + timedelta(seconds=405),
+        evidence_timestamps=evidence,
+    )
+
+    first_burst_incident = Incident(ip=ip, label="scan", start=t0, end=t0 + timedelta(seconds=5))
+    gap_incident = Incident(
+        ip=ip,
+        label="scan",
+        start=t0 + timedelta(seconds=150),
+        end=t0 + timedelta(seconds=155),
+    )
+    second_burst_incident = Incident(
+        ip=ip,
+        label="scan",
+        start=t0 + timedelta(seconds=400),
+        end=t0 + timedelta(seconds=405),
+    )
+
+    assert _rule_alert_matches_incident(alert, first_burst_incident) is True
+    assert _rule_alert_matches_incident(alert, gap_incident) is False
+    assert _rule_alert_matches_incident(alert, second_burst_incident) is True

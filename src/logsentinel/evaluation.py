@@ -235,17 +235,24 @@ def run_full_evaluation(
 
 def _rule_alert_matches_incident(alert: Alert, incident: Incident) -> bool:
     """A rule alert can only credit an incident of the SAME attack type, at
-    the same IP, with an overlapping time window. Matching by IP and time
-    alone let a scan alert wrongly credit an unrelated SQLi incident that
-    happened to share an IP, since the synthetic scan and SQLi generators
-    both draw from the same IP pool and can coincidentally collide."""
+    the same IP, where the incident's time overlaps one of the alert's
+    actual evidence clusters, not just the alert's full min-to-max span
+    (which can wrongly cover a gap between two separate bursts of
+    evidence that happened to land in the same detection bucket)."""
     if alert.ip != incident.ip:
         return False
     if alert.rule != incident.label:
         return False
-    if alert.window_start is None or alert.window_end is None:
+    if not alert.evidence_timestamps:
         return False
-    return alert.window_start < incident.end and alert.window_end > incident.start
+
+    from logsentinel.detection.rules import _cluster_timestamps
+
+    for cluster_start, cluster_end in _cluster_timestamps(list(alert.evidence_timestamps)):
+        cluster_end_padded = cluster_end + timedelta(seconds=1)
+        if cluster_start < incident.end and cluster_end_padded > incident.start:
+            return True
+    return False
 
 
 def _ml_alert_matches_incident(alert, incident: Incident, window_seconds: int) -> bool:
