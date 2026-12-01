@@ -97,13 +97,13 @@ if submitted:
             scan_threshold=int(scan_threshold),
             window_seconds=int(window_seconds),
         )
-        update_rule_config(sb_service_client, new_config, st.user.email)
+        update_rule_config(sb_service_client, new_config, current_user.email)
 
         from logsentinel.audit import log_action
 
         log_action(
             sb_service_client,
-            st.user.email,
+            current_user.email,
             "update_rule_config",
             (
                 f"bf={new_config.brute_force_threshold} "

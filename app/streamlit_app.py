@@ -151,13 +151,13 @@ if entries and can(role, "upload_logs"):
     if st.button("Save this batch to the database"):
         from logsentinel.storage import save_batch
 
-        batch_id = save_batch(sb_client, st.user.email, uploaded.name, entries, malformed)
+        batch_id = save_batch(sb_client, current_user.email, uploaded.name, entries, malformed)
         st.session_state["batch_id"] = batch_id
         st.success(f"Saved batch {batch_id}")
 
         from logsentinel.audit import log_action
 
-        log_action(sb_service_client, st.user.email, "upload_batch", uploaded.name)
+        log_action(sb_service_client, current_user.email, "upload_batch", uploaded.name)
 
     from logsentinel.detection.rules import run_all_rules_with_config
     from logsentinel.rule_config import get_rule_config
@@ -186,10 +186,10 @@ if entries and can(role, "upload_logs"):
                 from logsentinel.audit import log_action
 
                 count = save_alerts(
-                    sb_service_client, st.session_state["batch_id"], rule_alerts, st.user.email
+                    sb_service_client, st.session_state["batch_id"], rule_alerts, current_user.email
                 )
                 st.success(f"Saved {count} alert(s).")
-                log_action(sb_service_client, st.user.email, "save_alerts", f"{count} alerts")
+                log_action(sb_service_client, current_user.email, "save_alerts", f"{count} alerts")
                 st.session_state[alerts_saved_key] = True
 
 col1, col2 = st.columns(2)

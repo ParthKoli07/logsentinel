@@ -88,7 +88,7 @@ for alert in alerts:
             update_alert_status(sb_service_client, alert["id"], "investigating")
             from logsentinel.audit import log_action
             log_action(
-                sb_service_client, st.user.email, "update_alert_status",
+                sb_service_client, current_user.email, "update_alert_status",
                 f"{alert['id']} -> investigating",
             )
             st.rerun()
@@ -96,7 +96,7 @@ for alert in alerts:
             update_alert_status(sb_service_client, alert["id"], "resolved")
             from logsentinel.audit import log_action
             log_action(
-                sb_service_client, st.user.email, "update_alert_status",
+                sb_service_client, current_user.email, "update_alert_status",
                 f"{alert['id']} -> resolved",
             )
             st.rerun()
@@ -104,7 +104,7 @@ for alert in alerts:
             update_alert_status(sb_service_client, alert["id"], "open")
             from logsentinel.audit import log_action
             log_action(
-                sb_service_client, st.user.email, "update_alert_status",
+                sb_service_client, current_user.email, "update_alert_status",
                 f"{alert['id']} -> open",
             )
             st.rerun()
