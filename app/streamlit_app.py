@@ -159,7 +159,9 @@ if entries and can(role, "upload_logs"):
     if st.button("Save this batch to the database"):
         from logsentinel.storage import save_batch
 
-        batch_id = save_batch(sb_client, current_user.email, uploaded.name, entries, malformed)
+        batch_id = save_batch(
+            sb_service_client, current_user.email, uploaded.name, entries, malformed
+        )
         st.session_state["batch_id"] = batch_id
         st.success(f"Saved batch {batch_id}")
 
