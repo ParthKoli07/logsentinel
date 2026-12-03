@@ -192,14 +192,15 @@ if entries and can(role, "upload_logs"):
             if "batch_id" not in st.session_state:
                 st.error("Save the batch first, then save alerts.")
             else:
-                from logsentinel.alerts import save_alerts
-                from logsentinel.audit import log_action
+                from logsentinel.alerts import save_alerts_atomic
 
-                count = save_alerts(
+                count = save_alerts_atomic(
                     sb_service_client, st.session_state["batch_id"], rule_alerts, current_user.email
                 )
-                st.success(f"Saved {count} alert(s).")
-                log_action(sb_service_client, current_user.email, "save_alerts", f"{count} alerts")
+                if count == 0:
+                    st.info("Alerts already saved for this batch.")
+                else:
+                    st.success(f"Saved {count} alert(s).")
                 st.session_state[alerts_saved_key] = True
 
 col1, col2 = st.columns(2)

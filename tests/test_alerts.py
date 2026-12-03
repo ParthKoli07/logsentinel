@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from logsentinel.alerts import list_alerts, save_alerts, update_alert_status
+from logsentinel.alerts import list_alerts, save_alerts, save_alerts_atomic, update_alert_status
 from logsentinel.detection.rules import Alert
 
 
@@ -76,3 +76,30 @@ def test_save_alerts_inserts_when_no_existing_alerts_for_batch():
     count = save_alerts(client, "batch-1", [_alert(), _alert(ip="2.2.2.2")], "a@example.com")
 
     assert count == 2
+
+def test_save_alerts_atomic_returns_count_from_rpc():
+    client = MagicMock()
+    client.rpc.return_value.execute.return_value.data = 2
+
+    count = save_alerts_atomic(client, "batch-1", [_alert(), _alert(ip="2.2.2.2")], "a@example.com")
+
+    assert count == 2
+    args, _ = client.rpc.call_args
+    assert args[0] == "save_alerts_atomic"
+    assert args[1]["p_batch_id"] == "batch-1"
+    assert args[1]["p_created_by"] == "a@example.com"
+    assert len(args[1]["p_alerts"]) == 2
+
+
+def test_save_alerts_atomic_with_empty_list_skips_rpc_call():
+    client = MagicMock()
+    count = save_alerts_atomic(client, "batch-1", [], "a@example.com")
+    assert count == 0
+    client.rpc.assert_not_called()
+
+
+def test_save_alerts_atomic_returns_zero_when_rpc_returns_none():
+    client = MagicMock()
+    client.rpc.return_value.execute.return_value.data = None
+    count = save_alerts_atomic(client, "batch-1", [_alert()], "a@example.com")
+    assert count == 0

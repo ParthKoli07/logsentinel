@@ -56,3 +56,22 @@ def update_alert_status(client: Any, alert_id: str, new_status: str) -> None:
     if new_status not in _VALID_STATUSES:
         raise ValueError(f"invalid status: {new_status!r}, must be one of {_VALID_STATUSES}")
     client.table("alerts").update({"status": new_status}).eq("id", alert_id).execute()
+
+def save_alerts_atomic(client: Any, batch_id: str, alerts: list[Alert], created_by: str) -> int:
+    """Atomically claim this batch, insert all alerts, and write the audit
+    entry in one database transaction via a Postgres function. This closes
+    two gaps a plain check-then-insert from Python can't: a race between
+    two concurrent saves of the same batch, and alerts succeeding while
+    their audit entry fails to write."""
+    if not alerts:
+        return 0
+
+    payload = [
+        {"ip": a.ip, "rule": a.rule, "severity": a.severity, "detail": a.detail}
+        for a in alerts
+    ]
+    result = client.rpc(
+        "save_alerts_atomic",
+        {"p_batch_id": batch_id, "p_alerts": payload, "p_created_by": created_by},
+    ).execute()
+    return result.data or 0
