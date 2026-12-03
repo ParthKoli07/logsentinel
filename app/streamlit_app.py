@@ -157,11 +157,24 @@ entries, malformed = parse_lines(text.splitlines())
 
 if entries and can(role, "upload_logs"):
     if st.button("Save this batch to the database"):
-        from logsentinel.storage import save_batch
+        if sb_service_client is None:
+            st.error("Database write access unavailable right now. Please try again shortly.")
+        else:
+            from logsentinel.storage import save_batch
 
-        batch_id = save_batch(
-            sb_service_client, current_user.email, uploaded.name, entries, malformed
-        )
+            try:
+                batch_id = save_batch(
+                    sb_service_client, current_user.email, uploaded.name, entries, malformed
+                )
+            except Exception:
+                st.error("Could not save this batch. Please try again shortly.")
+            else:
+                st.session_state["batch_id"] = batch_id
+                st.success(f"Saved batch {batch_id}")
+
+                from logsentinel.audit import log_action
+
+                log_action(sb_service_client, current_user.email, "upload_batch", uploaded.name)
         st.session_state["batch_id"] = batch_id
         st.success(f"Saved batch {batch_id}")
 
@@ -194,14 +207,28 @@ if entries and can(role, "upload_logs"):
             else:
                 from logsentinel.alerts import save_alerts_atomic
 
-                count = save_alerts_atomic(
-                    sb_service_client, st.session_state["batch_id"], rule_alerts, current_user.email
-                )
-                if count == 0:
-                    st.info("Alerts already saved for this batch.")
+                if sb_service_client is None:
+                    st.error(
+                        "Database write access unavailable right now. Please try again shortly."
+                    )
                 else:
-                    st.success(f"Saved {count} alert(s).")
-                st.session_state[alerts_saved_key] = True
+                    from logsentinel.alerts import save_alerts_atomic
+
+                    try:
+                        count = save_alerts_atomic(
+                            sb_service_client,
+                            st.session_state["batch_id"],
+                            rule_alerts,
+                            current_user.email,
+                        )
+                    except Exception:
+                        st.error("Could not save alerts. Please try again shortly.")
+                    else:
+                        if count == 0:
+                            st.info("Alerts already saved for this batch.")
+                        else:
+                            st.success(f"Saved {count} alert(s).")
+                        st.session_state[alerts_saved_key] = True
 
 col1, col2 = st.columns(2)
 col1.metric("Parsed lines", len(entries))
