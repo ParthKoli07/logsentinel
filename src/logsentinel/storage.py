@@ -1,5 +1,4 @@
-"""Persisting parsed log entries to Supabase."""
-
+"""Persist parsed log batches and their audit entries to Supabase."""
 
 from __future__ import annotations
 
@@ -16,44 +15,35 @@ def save_batch(
     entries: list[LogEntry],
     malformed_lines: int,
 ) -> str:
-    """Insert a log batch and its entries. Returns the new batch id."""
-    batch_result = (
-        client.table("log_batches")
-        .insert(
-            {
-                "uploaded_by": uploaded_by,
-                "filename": filename,
-                "total_lines": len(entries),
-                "malformed_lines": malformed_lines,
-            }
-        )
-        .execute()
-    )
-    batch_id = batch_result.data[0]["id"]
+    """Save the batch, parsed rows, and upload audit entry in one transaction."""
+    rows = [
+        {
+            "ip": entry.ip,
+            "ts": entry.timestamp.isoformat(),
+            "method": entry.method,
+            "path": entry.path,
+            "status": entry.status,
+            "size": entry.size,
+            "user_agent": entry.user_agent,
+        }
+        for entry in entries
+    ]
 
-    if entries:
-        rows = [
-            {
-                "batch_id": batch_id,
-                "ip": e.ip,
-                "ts": e.timestamp.isoformat(),
-                "method": e.method,
-                "path": e.path,
-                "status": e.status,
-                "size": e.size,
-                "user_agent": e.user_agent,
-            }
-            for e in entries
-        ]
-        client.table("log_entries").insert(rows).execute()
+    batch_id = client.rpc(
+        "save_log_batch_atomic",
+        {
+            "p_uploaded_by": uploaded_by,
+            "p_filename": filename,
+            "p_entries": rows,
+            "p_malformed_lines": malformed_lines,
+        },
+    ).execute().data
 
+    if not isinstance(batch_id, str) or not batch_id:
+        raise RuntimeError("Upload did not return a batch ID.")
     return batch_id
 
 
-
-
 def hash_content(data: bytes) -> str:
-    """Stable content hash used to detect whether an uploaded file is
-    genuinely new, rather than relying on filename (which two different
-    files can share)."""
+    """Return the stable content hash used to identify uploads."""
     return hashlib.sha256(data).hexdigest()

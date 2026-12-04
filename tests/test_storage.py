@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
+import pytest
+
 from logsentinel.parser import LogEntry
 from logsentinel.storage import save_batch
 
@@ -20,29 +22,51 @@ def _entry(ip="203.0.113.5"):
     )
 
 
-def test_save_batch_inserts_batch_then_entries():
+def test_save_batch_sends_entries_in_one_rpc():
     client = MagicMock()
-    client.table.return_value.insert.return_value.execute.return_value.data = [{"id": "batch-123"}]
+    client.rpc.return_value.execute.return_value.data = "batch-123"
 
-    batch_id = save_batch(
-        client, "a@example.com", "sample.log", [_entry(), _entry()], malformed_lines=1)
+    batch_id = save_batch(client, "a@example.com", "sample.log", [_entry()], malformed_lines=1)
 
     assert batch_id == "batch-123"
-    # First call creates the batch, second inserts entries.
-    calls = client.table.call_args_list
-    assert calls[0].args[0] == "log_batches"
-    assert calls[1].args[0] == "log_entries"
+    client.rpc.assert_called_once_with(
+        "save_log_batch_atomic",
+        {
+            "p_uploaded_by": "a@example.com",
+            "p_filename": "sample.log",
+            "p_entries": [
+                {
+                    "ip": "203.0.113.5",
+                    "ts": "2026-11-21T09:00:00+00:00",
+                    "method": "GET",
+                    "path": "/",
+                    "status": 200,
+                    "size": 100,
+                    "user_agent": "pytest",
+                }
+            ],
+            "p_malformed_lines": 1,
+        },
+    )
+    client.table.assert_not_called()
 
 
-def test_save_batch_with_no_entries_skips_entry_insert():
+def test_save_batch_accepts_empty_entries():
     client = MagicMock()
-    client.table.return_value.insert.return_value.execute.return_value.data = [{"id": "batch-456"}]
+    client.rpc.return_value.execute.return_value.data = "batch-456"
 
-    save_batch(client, "a@example.com", "empty.log", [], malformed_lines=0)
+    batch_id = save_batch(client, "a@example.com", "empty.log", [], malformed_lines=0)
 
-    # Only one table() call: log_batches. No log_entries insert happens.
-    tables_called = [c.args[0] for c in client.table.call_args_list]
-    assert tables_called == ["log_batches"]
+    assert batch_id == "batch-456"
+    assert client.rpc.call_args.args[1]["p_entries"] == []
+
+
+def test_save_batch_requires_batch_id():
+    client = MagicMock()
+    client.rpc.return_value.execute.return_value.data = None
+
+    with pytest.raises(RuntimeError, match="Upload did not return a batch ID"):
+        save_batch(client, "a@example.com", "sample.log", [_entry()], malformed_lines=0)
 
 def test_hash_content_is_deterministic():
     from logsentinel.storage import hash_content

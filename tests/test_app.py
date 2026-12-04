@@ -69,7 +69,9 @@ def test_save_batch_from_upload_page(service_unavailable, write_fails, expected_
         assert [message.value for message in at.success] == ["Saved batch fixture-batch"]
         assert not at.error
         assert at.session_state["batch_id"] == "fixture-batch"
-        audit.assert_called_once_with(service_client, actor, "upload_batch", "sample.txt")
+        assert save_batch.call_args.args[:3] == (service_client, actor, "sample.txt")
+        assert save_batch.call_args.args[:3] == (service_client, actor, "sample.txt")
+        audit.assert_not_called()
     else:
         assert [message.value for message in at.error] == [expected_error]
         assert not at.success

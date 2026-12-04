@@ -172,10 +172,6 @@ if entries and can(role, "upload_logs"):
                 st.session_state["batch_id"] = batch_id
                 st.success(f"Saved batch {batch_id}")
 
-                from logsentinel.audit import log_action
-
-                log_action(sb_service_client, current_user.email, "upload_batch", uploaded.name)
-
 
     from logsentinel.detection.rules import run_all_rules_with_config
     from logsentinel.rule_config import RuleConfig, get_rule_config
