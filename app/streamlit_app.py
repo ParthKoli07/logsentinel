@@ -13,9 +13,6 @@ from logsentinel.parser import parse_lines  # noqa: E402
 from logsentinel.storage import hash_content
 
 brand_icon = str(Path(__file__).resolve().parent / "assets" / "logsentinel-mark.png")
-st.set_page_config(page_title="LogSentinel", page_icon=brand_icon, layout="wide")
-st.logo(brand_icon)
-st.title("LogSentinel")
 
 
 def _role_lists() -> tuple[list[str], list[str]]:
@@ -36,8 +33,16 @@ current_user = resolve_current_user(
     analysts=analysts,
 )
 
+st.set_page_config(
+    page_title="LogSentinel",
+    page_icon=brand_icon,
+    layout="centered" if current_user is None else "wide",
+)
+st.logo(brand_icon)
+st.title("LogSentinel")
+
 if current_user is None:
-    st.info("Sign in to continue.")
+    st.caption("Web server log analysis and alert triage")
 
     from logsentinel.accounts import authenticate, create_account
     from logsentinel.db import get_service_client
