@@ -11,8 +11,10 @@ import streamlit as st  # noqa: E402
 from logsentinel.alerts import list_alerts, update_alert_status  # noqa: E402
 from logsentinel.auth import can, resolve_current_user  # noqa: E402
 
-st.set_page_config(page_title="Alerts — LogSentinel", page_icon="🚨", layout="wide")
-st.title("🚨 Alert Triage")
+brand_icon = str(Path(__file__).resolve().parents[1] / "assets" / "logsentinel-mark.png")
+st.set_page_config(page_title="Alerts — LogSentinel", page_icon=brand_icon, layout="wide")
+st.logo(brand_icon)
+st.title("Alert Triage")
 
 
 def _role_lists() -> tuple[list[str], list[str]]:

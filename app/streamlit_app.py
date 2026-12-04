@@ -12,7 +12,9 @@ from logsentinel.auth import can, resolve_current_user  # noqa: E402
 from logsentinel.parser import parse_lines  # noqa: E402
 from logsentinel.storage import hash_content
 
-st.set_page_config(page_title="LogSentinel", page_icon="🛡️", layout="wide")
+brand_icon = str(Path(__file__).resolve().parent / "assets" / "logsentinel-mark.png")
+st.set_page_config(page_title="LogSentinel", page_icon=brand_icon, layout="wide")
+st.logo(brand_icon)
 st.title("LogSentinel")
 
 
