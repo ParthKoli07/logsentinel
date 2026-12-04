@@ -39,7 +39,7 @@ st.set_page_config(
     layout="centered" if current_user is None else "wide",
 )
 st.logo(brand_icon)
-st.title("LogSentinel")
+st.title("LogSentinel" if current_user is None else "Upload Logs")
 
 if current_user is None:
     st.caption("Web server log analysis and alert triage")
@@ -129,10 +129,10 @@ with st.sidebar:
         sb_service_client = get_service_client(
             st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
         )
-        ok, msg = check_connection(sb_client)
-        st.write("Database:", "🟢 " + msg if ok else "🔴 " + msg)
-    except Exception as exc:
-        st.write("Database: 🔴", str(exc))
+        ok, _ = check_connection(sb_client)
+        st.caption("Database API responded" if ok else "Database connection check failed")
+    except Exception:
+        st.caption("Database connection check failed")
 
 st.caption("Upload a web server access log to parse it.")
 
@@ -161,6 +161,11 @@ if sb_client is None:
 
 text = uploaded.getvalue().decode("utf-8", errors="replace")
 entries, malformed = parse_lines(text.splitlines())
+
+st.subheader("Batch summary")
+parsed_col, malformed_col = st.columns(2)
+parsed_col.metric("Parsed lines", len(entries))
+malformed_col.metric("Malformed lines", malformed)
 
 if entries and can(role, "upload_logs"):
     if st.button("Save this batch to the database"):
@@ -227,12 +232,11 @@ if entries and can(role, "upload_logs"):
                             st.success(f"Saved {count} alert(s).")
                         st.session_state[alerts_saved_key] = True
 
-col1, col2 = st.columns(2)
-col1.metric("Parsed lines", len(entries))
-col2.metric("Malformed lines", malformed)
-
 if entries:
+    st.subheader("Log preview")
     df = pd.DataFrame([e.__dict__ for e in entries])
-    st.dataframe(df.head(100))
+    st.dataframe(df.head(100), hide_index=True)
+    if len(df) > 100:
+        st.caption("Showing the first 100 parsed lines.")
 else:
     st.warning("No valid log lines found.")
