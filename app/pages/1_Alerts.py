@@ -60,7 +60,12 @@ if not can(role, "triage_alerts"):
 
 from logsentinel.db import get_service_client  # noqa: E402
 
-status_filter = st.selectbox("Filter by status", ["All", "open", "investigating", "resolved"])
+status_col, _ = st.columns([1, 2])
+status_filter = status_col.selectbox(
+    "Status",
+    ["All", "open", "investigating", "resolved"],
+    format_func=str.title,
+)
 filter_value = None if status_filter == "All" else status_filter
 
 try:
@@ -76,12 +81,26 @@ if not alerts:
     st.info("No alerts match this filter.")
     st.stop()
 
-st.caption(f"{len(alerts)} alert(s) found.")
+st.caption(f"{len(alerts)} shown · Newest first")
+
+rule_labels = {
+    "brute_force": "Brute force",
+    "scan": "Scanning",
+    "sqli": "SQL injection",
+}
 
 for alert in alerts:
-    severity_icon = {"high": "🔴", "medium": "🟠", "low": "🟡"}.get(alert["severity"], "⚪")
+    rule = alert["rule"]
+    rule_label = rule_labels.get(rule, rule.replace("_", " ").capitalize())
+    severity = f"{alert['severity'].title()} severity"
+    status = alert["status"].title()
+    created = pd.to_datetime(alert.get("created_at"), utc=True, errors="coerce")
+    created_label = (
+        created.strftime("%d %b %Y, %H:%M:%S UTC") if pd.notna(created) else "Time unavailable"
+    )
+
     with st.expander(
-        f"{severity_icon} {alert['rule']} — {alert['ip']} — `{alert['status']}`"
+        f"**{rule_label}** · {alert['ip']} · {severity} · {status} · {created_label}"
     ):
         st.write(f"**Detail:** {alert['detail']}")
         st.write(f"**Created:** {alert['created_at']}")
