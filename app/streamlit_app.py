@@ -13,7 +13,7 @@ from logsentinel.parser import parse_lines  # noqa: E402
 from logsentinel.storage import hash_content
 
 st.set_page_config(page_title="LogSentinel", page_icon="🛡️", layout="wide")
-st.title("🛡️ LogSentinel")
+st.title("LogSentinel")
 
 
 def _role_lists() -> tuple[list[str], list[str]]:
