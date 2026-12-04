@@ -11,7 +11,11 @@ from logsentinel.auth import can, resolve_current_user  # noqa: E402
 from logsentinel.rule_config import RuleConfig, get_rule_config, update_rule_config  # noqa: E402
 
 brand_icon = str(Path(__file__).resolve().parents[1] / "assets" / "logsentinel-mark.png")
-st.set_page_config(page_title="Rule Config — LogSentinel", page_icon=brand_icon, layout="wide")
+st.set_page_config(
+    page_title="Rule Config — LogSentinel",
+    page_icon=brand_icon,
+    layout="centered",
+)
 st.logo(brand_icon)
 st.title("Rule Configuration")
 
@@ -68,25 +72,32 @@ except Exception:
     st.error("Could not load rule configuration. Please try again shortly.")
     st.stop()
 
-st.caption(
-    "Changes apply to the next log batch uploaded. Existing alerts are not retroactively re-scored."
-)
+st.caption("Saved settings apply the next time a log batch is analyzed.")
+
+if st.session_state.pop("rule_config_saved", False):
+    st.success("Configuration saved.")
 
 with st.form("rule_config_form"):
     brute_force_threshold = st.number_input(
-        "Brute-force threshold (failed logins to flag)",
-        min_value=1, max_value=100, value=current.brute_force_threshold,
-        help="An IP is flagged after this many failed /login attempts within one window.",
+        "Failed logins per IP",
+        min_value=1,
+        max_value=100,
+        value=current.brute_force_threshold,
+        help="Minimum HTTP 401 responses on login paths in one window to flag brute force.",
     )
     scan_threshold = st.number_input(
-        "Scan threshold (distinct sensitive paths)",
-        min_value=1, max_value=50, value=current.scan_threshold,
-        help="An IP is flagged after probing this many distinct sensitive paths within one window.",
+        "Distinct sensitive paths per IP",
+        min_value=1,
+        max_value=50,
+        value=current.scan_threshold,
+        help="Minimum distinct sensitive paths requested in one window to flag scanning.",
     )
     window_seconds = st.number_input(
         "Detection window (seconds)",
-        min_value=10, max_value=3600, value=current.window_seconds,
-        help="The time window used to group requests when counting failed logins or scanned paths.",
+        min_value=10,
+        max_value=3600,
+        value=current.window_seconds,
+        help="Both rules group requests into fixed windows of this length.",
     )
     submitted = st.form_submit_button("Save configuration")
 
@@ -110,17 +121,16 @@ if submitted:
                 f"scan={new_config.scan_threshold} win={new_config.window_seconds}"
             ),
         )
-        st.success("Configuration saved.")
+        st.session_state["rule_config_saved"] = True
         st.rerun()
     except ValueError as exc:
         st.error(str(exc))
 
-st.divider()
-st.subheader("Current configuration")
-st.json(
-    {
-        "brute_force_threshold": current.brute_force_threshold,
-        "scan_threshold": current.scan_threshold,
-        "window_seconds": current.window_seconds,
-    }
-)
+with st.expander("Saved settings as JSON"):
+    st.json(
+        {
+            "brute_force_threshold": current.brute_force_threshold,
+            "scan_threshold": current.scan_threshold,
+            "window_seconds": current.window_seconds,
+        }
+    )
