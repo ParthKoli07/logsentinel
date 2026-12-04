@@ -56,10 +56,16 @@ if not can(role, "manage_users"):
     st.warning("Only admins can view the audit log.")
     st.stop()
 
-from logsentinel.db import get_client  # noqa: E402
+from logsentinel.db import get_service_client  # noqa: E402
 
-sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["anon_key"])
-entries = list_audit_log(sb_client, limit=200)
+try:
+    sb_service_client = get_service_client(
+        st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
+    )
+    entries = list_audit_log(sb_service_client, limit=200)
+except Exception:
+    st.error("Could not load the audit log. Please try again shortly.")
+    st.stop()
 
 if not entries:
     st.info("No audit entries yet.")

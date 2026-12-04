@@ -56,17 +56,19 @@ if not can(role, "triage_alerts"):
     st.warning("Your role cannot triage alerts. Ask an admin for analyst access.")
     st.stop()
 
-from logsentinel.db import get_client, get_service_client  # noqa: E402
-
-sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["anon_key"])
-sb_service_client = get_service_client(
-    st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
-)
+from logsentinel.db import get_service_client  # noqa: E402
 
 status_filter = st.selectbox("Filter by status", ["All", "open", "investigating", "resolved"])
 filter_value = None if status_filter == "All" else status_filter
 
-alerts = list_alerts(sb_client, status=filter_value)
+try:
+    sb_service_client = get_service_client(
+        st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
+    )
+    alerts = list_alerts(sb_service_client, status=filter_value)
+except Exception:
+    st.error("Could not load alerts. Please try again shortly.")
+    st.stop()
 
 if not alerts:
     st.info("No alerts match this filter.")

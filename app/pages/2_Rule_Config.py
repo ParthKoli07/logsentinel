@@ -55,17 +55,15 @@ if not can(role, "manage_rules"):
     st.warning("Only admins can configure detection rules.")
     st.stop()
 
-from logsentinel.db import get_client, get_service_client  # noqa: E402
-
-sb_client = get_client(st.secrets["supabase"]["url"], st.secrets["supabase"]["anon_key"])
-sb_service_client = get_service_client(
-    st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
-)
+from logsentinel.db import get_service_client  # noqa: E402
 
 try:
-    current = get_rule_config(sb_client)
-except Exception as exc:
-    st.error(f"Could not load current configuration: {exc}")
+    sb_service_client = get_service_client(
+        st.secrets["supabase"]["url"], st.secrets["supabase"]["service_key"]
+    )
+    current = get_rule_config(sb_service_client)
+except Exception:
+    st.error("Could not load rule configuration. Please try again shortly.")
     st.stop()
 
 st.caption(
